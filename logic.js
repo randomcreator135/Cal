@@ -124,12 +124,21 @@
         note: monthName(nm.m, nm.y) + ' has no 30th day; ask your rav' });
     }
     // Haflaga: same interval again (counted start-to-start, both days inclusive), same onah.
-    if (prev) {
-      var gap = p.d - prev.d; // interval = gap + 1 days
-      if (gap > 0) {
-        out.push({ d: p.d + gap, o: p.o, type: 'HF', label: 'Haflaga (' + (gap + 1) + ' days)', from: p.id });
-      }
+    // gaps = all intervals so far, oldest first (gap = days between starts; interval = gap + 1).
+    // An earlier haflaga stays in effect until a LONGER interval comes after it
+    // (then she passed that day without seeing, so it is uprooted).
+    var gaps = Array.isArray(prev) ? prev : (prev ? [p.d - prev.d] : []);
+    var active = [], maxAfter = -1;
+    for (var i = gaps.length - 1; i >= 0; i--) {
+      var g = gaps[i];
+      if (g > 0 && g >= maxAfter && active.indexOf(g) < 0) active.push(g);
+      if (g > maxAfter) maxAfter = g;
     }
+    var latest = gaps[gaps.length - 1];
+    active.forEach(function (g) {
+      out.push({ d: p.d + g, o: p.o, type: 'HF', from: p.id, older: g !== latest,
+        label: 'Haflaga (' + (g + 1) + ' days' + (g !== latest ? ', earlier one still in effect' : '') + ')' });
+    });
     return out;
   }
 
@@ -139,8 +148,9 @@
   function allVesetos(periods) {
     var ps = sorted(periods), res = [];
     for (var i = 0; i < ps.length; i++) {
-      var p = ps[i], prev = ps[i - 1] || null, next = ps[i + 1] || null;
-      vesetosFor(p, prev).forEach(function (v) {
+      var p = ps[i], next = ps[i + 1] || null, gaps = [];
+      for (var j = 1; j <= i; j++) gaps.push(ps[j].d - ps[j - 1].d);
+      vesetosFor(p, gaps).forEach(function (v) {
         if (!next) { res.push(v); return; }
         if (v.type === 'OB' || v.d === null) return;
         if (idx(v) >= idx(next)) res.push(Object.assign({}, v, { prior: true }));
