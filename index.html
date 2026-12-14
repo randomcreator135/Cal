@@ -89,7 +89,10 @@ h2{font-size:15px;margin:18px 4px 8px}
 .onahpick button{flex:1;padding:10px;background:var(--bg);font-weight:600}
 .onahpick button.on{background:var(--accent);color:#fff}
 .list input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+.list select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:180px}
+.list input[type=text]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .list input[type=time]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
 .foot{font-size:11px;color:var(--muted);text-align:center;margin:18px 10px 4px}
 </style>
 </head>
@@ -115,16 +118,13 @@ h2{font-size:15px;margin:18px 4px 8px}
   <div class="list" id="upcoming"></div>
   <h2>Period history</h2>
   <div class="list" id="history"></div>
-  <div id="remWrap" hidden>
-  <h2>Reminders</h2>
+  <h2>Reminders &amp; shkia</h2>
   <div class="list" id="rem">
-    <label class="it"><span class="when">Onot to keep<small>Morning of a day onah, afternoon before a night onah</small></span><input type="checkbox" data-k="onot"></label>
-    <label class="it"><span class="when">Hefsek tahara<small>Morning of the first day it can be done</small></span><input type="checkbox" data-k="hefsek"></label>
-    <label class="it"><span class="when">7 clean days<small>Every morning of the 7 days</small></span><input type="checkbox" data-k="clean"></label>
-    <label class="it"><span class="when">Mikvah night<small>Afternoon of the day</small></span><input type="checkbox" data-k="mikvah"></label>
-    <label class="it"><span class="when">Morning reminder time</span><input type="time" data-k="am"></label>
-    <label class="it"><span class="when">Afternoon reminder time<small>For night onot and mikvah</small></span><input type="time" data-k="pm"></label>
-  </div>
+    <label class="it appOnly" hidden><span class="when">Reminder plan<small id="planInfo"></small></span>
+      <select data-k="plan"><option value="full">Plan 1 – Full</option><option value="basic">Plan 2 – Basic</option><option value="off">Off</option></select></label>
+    <label class="it appOnly" hidden><span class="when">Morning reminder time</span><input type="time" data-k="am"></label>
+    <label class="it"><span class="when">Location for shkia<small id="shkiaToday"></small></span><select data-k="place" id="placeSel"></select></label>
+    <label class="it" id="customRow" hidden><span class="when">Latitude, longitude<small>e.g. 40.65, -73.95 (west is minus)</small></span><input type="text" data-k="custom" inputmode="decimal" style="width:150px"></label>
   </div>
   <h2>Backup</h2>
   <div class="tools">
@@ -309,7 +309,7 @@ function tap(d, o){
   var startHere = state.periods.filter(function(p){ return p.d === d && p.o === o; })[0];
   var p = periodFor(d), html = '';
   html += '<h3>' + (o===0 ? '🌙 Night' : '☀ Day') + ' · ' + hebText(d) + '</h3>';
-  html += '<div class="sub">' + (o===0 ? civil(d-1,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', evening (from sunset)' : civil(d,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', daytime (until sunset)') + '</div>';
+  html += '<div class="sub">' + (o===0 ? civil(d-1,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', evening (from shkia ' + hm(shkia(d-1)) + ')' : civil(d,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', daytime (until shkia ' + hm(shkia(d)) + ')') + '</div>';
 
   var vs = O.allVesetos(state.periods).filter(function(v){ return v.d === d && v.o === o; });
   if (vs.length) html += '<div class="info">Onah to keep: <b>' + vs.map(function(v){ return v.label + (v.prior?' (from earlier period)':''); }).join(', ') + '</b></div>';
@@ -432,39 +432,86 @@ document.getElementById('importFile').onchange = function(e){
   r.readAsText(f); e.target.value = '';
 };
 
-/* ---- reminders (Android app only) ---- */
-var RKEY = 'onot.rem.v1';
-var rem = (function(){ try { return Object.assign({onot:true, hefsek:true, clean:false, mikvah:true, am:'08:00', pm:'15:30'}, JSON.parse(localStorage.getItem(RKEY))||{}); } catch(e){ return {onot:true, hefsek:true, clean:false, mikvah:true, am:'08:00', pm:'15:30'}; } })();
+/* ---- shkia + reminders ---- */
+var PLACES = [['ny','New York (Brooklyn)',40.65,-73.95],['lakewood','Lakewood, NJ',40.096,-74.217],['monsey','Monsey, NY',41.111,-74.068],
+  ['kj','Kiryas Joel / Monroe, NY',41.336,-74.187],['fivetowns','Five Towns, NY',40.63,-73.73],['baltimore','Baltimore',39.36,-76.70],
+  ['chicago','Chicago',42.00,-87.70],['miami','Miami',25.87,-80.12],['la','Los Angeles',34.07,-118.38],['montreal','Montreal',45.50,-73.57],
+  ['toronto','Toronto',43.72,-79.43],['london','London',51.57,-0.07],['manchester','Manchester',53.51,-2.25],['antwerp','Antwerp',51.21,4.42],
+  ['jerusalem','Jerusalem',31.79,35.21],['bneibrak','Bnei Brak',32.08,34.83],['custom','Other (enter coordinates)',0,0]];
+var RKEY = 'onot.rem.v2', RDEF = {plan:'full', am:'08:00', place:'ny', custom:''};
+var rem = (function(){ try { return Object.assign({}, RDEF, JSON.parse(localStorage.getItem(RKEY))||{}); } catch(e){ return Object.assign({}, RDEF); } })();
+function coords(){
+  if (rem.place === 'custom'){ var c = (rem.custom||'').split(/[ ,]+/).map(Number); if (c.length >= 2 && !isNaN(c[0]) && !isNaN(c[1])) return c; }
+  var pl = PLACES.filter(function(x){ return x[0] === rem.place; })[0] || PLACES[0]; return [pl[2], pl[3]];
+}
+function shkia(rd){ var c = coords(); return O.sunset(rd, c[0], c[1]); }
+function hm(ms){ return new Date(ms).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
 function at(rd, hhmm){ var u = O.dateFromRd(rd), t = hhmm.split(':'); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), +t[0], +t[1]).getTime(); }
+var MIN = 60000;
 function reminders(){
-  var out = {}, now = Date.now(), horizon = todayRd + 75;
-  function add(ms, text){ if (ms <= now) return; (out[ms] = out[ms] || []).push(text); }
-  if (rem.onot) upcomingVesetos().forEach(function(v){
-    if (v.d > horizon) return;
-    if (v.o === 1) add(at(v.d, rem.am), 'Today (daytime) is an onah to keep: ' + v.types.join(', '));
-    else add(at(v.d - 1, rem.pm), 'Tonight is an onah to keep: ' + v.types.join(', '));
-  });
+  var out = {}, now = Date.now(), horizon = todayRd + 75, plan = rem.plan;
+  if (plan === 'off') return [];
+  function add(ms, text){ if (!ms || ms <= now) return; (out[ms] = out[ms] || []).push(text); }
+  function beforeShkia(rd, what){ var s = shkia(rd); if (!s) return;
+    add(s - 30*MIN, what + ' (30 min to shkia, ' + hm(s) + ')'); add(s - 15*MIN, what + ' (15 min to shkia, ' + hm(s) + ')'); }
   var p = current();
   if (p){
     var info = O.cycleInfo(p, null);
-    if (rem.hefsek && info.hefsek === undefined) add(at(info.earliestHefsek, rem.am), 'Hefsek tahara can be done today, before sunset (day 5)');
-    if (rem.clean) (info.clean||[]).forEach(function(d, k){ add(at(d, rem.am), 'Clean day ' + (k+1) + ' of 7'); });
-    if (rem.mikvah && info.mikvah) add(at(info.mikvah.d - 1, rem.pm), 'Tonight is mikvah night');
+    // hefsek: from day 5 until a clean hefsek is entered (both plans)
+    if (info.hefsek === undefined) for (var d = Math.max(info.earliestHefsek, todayRd); d < info.earliestHefsek + 10; d++) beforeShkia(d, 'Hefsek tahara');
+    // 7 clean days (plan 1)
+    if (plan === 'full') (info.clean||[]).forEach(function(d, k){
+      add(at(d, rem.am), 'Clean day ' + (k+1) + ' of 7: morning bedika');
+      beforeShkia(d, 'Clean day ' + (k+1) + ' of 7: bedika');
+    });
+    // mikvah morning (both plans)
+    if (info.mikvah) add(at(info.mikvah.d - 1, rem.am), 'Tonight is mikvah night (shkia ' + hm(shkia(info.mikvah.d - 1)) + ')');
   }
-  return Object.keys(out).map(Number).sort().map(function(ms){ return {at: ms, text: out[ms].join(' · ')}; });
+  var vs = upcomingVesetos().filter(function(v){ return v.d <= horizon; });
+  if (plan === 'full') vs.forEach(function(v){
+    var t = v.types.join(', ');
+    if (v.o === 1){
+      add(at(v.d, rem.am), 'Onah today (daytime, until shkia ' + hm(shkia(v.d)) + '): ' + t);
+      beforeShkia(v.d, 'Bedika for today\'s onah (' + t + ')');
+    } else {
+      var s = shkia(v.d - 1);
+      add(s - 30*MIN, 'Onah tonight from shkia (' + hm(s) + '): ' + t);
+      add(at(v.d, rem.am), 'Bedika for last night\'s onah (' + t + ')');
+    }
+  });
+  if (plan === 'basic'){
+    // only after onah beinonit is over (end of day 31 = shkia): reminder to do a bedika
+    var obEnd = {};
+    vs.forEach(function(v){ if (v.types.indexOf('OB') >= 0) obEnd.d = Math.max(obEnd.d || 0, v.d); });
+    if (obEnd.d){ var e = shkia(obEnd.d); add(e + 5*MIN, 'Onah beinonit is over: time for a bedika'); }
+  }
+  return Object.keys(out).map(Number).sort(function(a,b){return a-b;}).map(function(ms){ return {at: ms, text: out[ms].join(' · ')}; });
 }
 function syncReminders(){
   if (!window.AndroidApp || !window.AndroidApp.setReminders) return;
   try { window.AndroidApp.setReminders(JSON.stringify(reminders())); } catch(e){}
 }
-if (window.AndroidApp && window.AndroidApp.setReminders){
-  document.getElementById('remWrap').hidden = false;
-  document.querySelectorAll('#rem input').forEach(function(inp){
-    var k = inp.dataset.k;
-    if (inp.type === 'checkbox') inp.checked = !!rem[k]; else inp.value = rem[k];
-    inp.onchange = function(){ rem[k] = inp.type === 'checkbox' ? inp.checked : (inp.value || rem[k]); localStorage.setItem(RKEY, JSON.stringify(rem)); syncReminders(); };
+var PLAN_INFO = {
+  full: 'Clean days: morning + 30 & 15 min before shkia. Onot: reminder + bedika. Hefsek: 30 & 15 min before shkia. Mikvah: that morning.',
+  basic: 'Hefsek: 30 & 15 min before shkia. Mikvah: that morning. Bedika reminder after onah beinonit.',
+  off: 'No reminders.'
+};
+(function setupRem(){
+  var sel = document.getElementById('placeSel');
+  sel.innerHTML = PLACES.map(function(x){ return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('');
+  var inApp = !!(window.AndroidApp && window.AndroidApp.setReminders);
+  document.querySelectorAll('.appOnly').forEach(function(el){ el.hidden = !inApp; });
+  function refresh(){
+    document.getElementById('customRow').hidden = rem.place !== 'custom';
+    document.getElementById('planInfo').textContent = PLAN_INFO[rem.plan] || '';
+    var s = shkia(todayRd); document.getElementById('shkiaToday').textContent = s ? 'Shkia today: ' + hm(s) : '';
+  }
+  document.querySelectorAll('#rem [data-k]').forEach(function(inp){
+    var k = inp.dataset.k; inp.value = rem[k];
+    inp.onchange = function(){ rem[k] = inp.value || rem[k]; localStorage.setItem(RKEY, JSON.stringify(rem)); refresh(); syncReminders(); };
   });
-}
+  refresh();
+})();
 // refresh "today" when the app comes back to the foreground
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) render(); });
 // ask Chrome to keep this app's data even when the phone is low on space

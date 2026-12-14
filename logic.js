@@ -176,7 +176,30 @@
     return info;
   }
 
+  /* Sunset (shkia) for a civil date, as a JS timestamp. NOAA almanac method, zenith 90°50'.
+     lat/lon in degrees (west = negative). Accurate to about a minute. */
+  function sunset(rd, lat, lon) {
+    var g = dateFromRd(rd), y = g.getUTCFullYear(), m = g.getUTCMonth(), d = g.getUTCDate();
+    var rad = Math.PI / 180, N = rd - rdFromDate(new Date(y, 0, 1)) + 1;
+    var lngHour = lon / 15, t = N + ((18 - lngHour) / 24);
+    var M = 0.9856 * t - 3.289;
+    var L = (M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634) % 360; if (L < 0) L += 360;
+    var RA = Math.atan(0.91764 * Math.tan(L * rad)) / rad; RA = (RA + 360) % 360;
+    RA += Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90; RA /= 15;
+    var sinDec = 0.39782 * Math.sin(L * rad), cosDec = Math.cos(Math.asin(sinDec));
+    var cosH = (Math.cos(90.833 * rad) - sinDec * Math.sin(lat * rad)) / (cosDec * Math.cos(lat * rad));
+    if (cosH > 1 || cosH < -1) return null;
+    var H = Math.acos(cosH) / rad / 15;
+    var UT = ((H + RA - 0.06571 * t - 6.622 - lngHour) % 24 + 24) % 24;
+    var ms = Date.UTC(y, m, d) + UT * 3600000;
+    var noon = Date.UTC(y, m, d, 12) - lon / 15 * 3600000; // local solar noon
+    while (ms < noon) ms += 86400000;
+    while (ms > noon + 86400000) ms -= 86400000;
+    return ms;
+  }
+
   var api = {
+    sunset: sunset,
     leap: leap, lastMonth: lastMonth, monthLength: monthLength, fromHebrew: fromHebrew,
     toHebrew: toHebrew, nextMonth: nextMonth, prevMonth: prevMonth, monthName: monthName,
     monthNameHe: monthNameHe, hebNum: hebNum, rdFromDate: rdFromDate, dateFromRd: dateFromRd,
