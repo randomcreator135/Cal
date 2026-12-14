@@ -149,6 +149,7 @@ h2{font-size:15px;margin:18px 4px 8px}
     <label class="it appOnly" hidden><span class="when">Reminder plan<small id="planInfo"></small></span>
       <select data-k="plan"><option value="full">Plan 1 – Full</option><option value="basic">Plan 2 – Basic</option><option value="off">Off</option></select></label>
     <label class="it appOnly" hidden><span class="when">Morning reminder time</span><input type="time" data-k="am"></label>
+    <label class="it appOnly" hidden><span class="when">Bedtime<small>For the optional bedika on a night onah (Plan 1)</small></span><input type="time" data-k="bed"></label>
     <label class="it"><span class="when">Location for shkia<small id="shkiaToday"></small></span><select data-k="place" id="placeSel"></select></label>
     <label class="it" id="customRow" hidden><span class="when">Latitude, longitude<small>e.g. 40.65, -73.95 (west is minus)</small></span><input type="text" data-k="custom" inputmode="decimal" style="width:150px"></label>
   </div>
@@ -479,7 +480,7 @@ var PLACES = [['ny','New York (Brooklyn)',40.65,-73.95],['lakewood','Lakewood, N
   ['chicago','Chicago',42.00,-87.70],['miami','Miami',25.87,-80.12],['la','Los Angeles',34.07,-118.38],['montreal','Montreal',45.50,-73.57],
   ['toronto','Toronto',43.72,-79.43],['london','London',51.57,-0.07],['manchester','Manchester',53.51,-2.25],['antwerp','Antwerp',51.21,4.42],
   ['jerusalem','Jerusalem',31.79,35.21],['bneibrak','Bnei Brak',32.08,34.83],['custom','Other (enter coordinates)',0,0]];
-var RKEY = 'onot.rem.v2', RDEF = {plan:'full', am:'08:00', place:'ny', custom:''};
+var RKEY = 'onot.rem.v2', RDEF = {plan:'full', am:'08:00', bed:'22:30', place:'ny', custom:''};
 var rem = (function(){ try { return Object.assign({}, RDEF, JSON.parse(localStorage.getItem(RKEY))||{}); } catch(e){ return Object.assign({}, RDEF); } })();
 function coords(){
   if (rem.place === 'custom'){ var c = (rem.custom||'').split(/[ ,]+/).map(Number); if (c.length >= 2 && !isNaN(c[0]) && !isNaN(c[1])) return c; }
@@ -515,11 +516,11 @@ function reminders(all){
     var t = v.types.join(', ');
     if (v.o === 1){
       add(at(v.d, rem.am), 'Onah today (daytime, until shkia ' + hm(shkia(v.d)) + '): ' + t, 'Onah today (' + t + ')');
-      beforeShkia(v.d, 'Bedika for today\'s onah (' + t + ')', 'Onah bedika');
+      var s1 = shkia(v.d); add(s1 - 30*MIN, 'Optional bedika for today\'s onah, if not hard (' + t + '), before shkia ' + hm(s1), 'Onah bedika (optional)');
     } else {
       var s = shkia(v.d - 1);
       add(s - 30*MIN, 'Onah tonight from shkia (' + hm(s) + '): ' + t, 'Onah tonight (' + t + ')');
-      add(at(v.d, rem.am), 'Bedika for last night\'s onah (' + t + ')', 'Bedika for last night\'s onah');
+      add(at(v.d - 1, rem.bed || '22:30'), 'Optional bedika for tonight\'s onah, if not hard (' + t + '), before sleeping', 'Onah bedika before bed (optional)');
     }
   });
   {
@@ -535,7 +536,7 @@ function syncReminders(){
   try { window.AndroidApp.setReminders(JSON.stringify(reminders())); } catch(e){}
 }
 var PLAN_INFO = {
-  full: 'Clean days: morning + 30 & 15 min before shkia. Onot: reminder + bedika, and after onah beinonit. Hefsek: 30 & 15 min before shkia. Mikvah: that morning.',
+  full: 'Clean days: morning + 30 & 15 min before shkia. Onot: reminder + optional bedika (before shkia / before bed); bedika after onah beinonit. Hefsek: 30 & 15 min before shkia. Mikvah: that morning.',
   basic: 'Hefsek: 30 & 15 min before shkia. Mikvah: that morning. Bedika reminder after onah beinonit.',
   off: 'No reminders.'
 };
