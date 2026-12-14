@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b4b8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Onot">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Onot</title>
+<style>
+:root{
+  --bg:#f6f4fa; --card:#fff; --ink:#24212e; --muted:#7a7488; --line:#e4e0ec;
+  --accent:#5b4b8a; --period:#e0566b; --periodSoft:#fbdfe4; --clean:#2f9e6e; --cleanSoft:#d9f2e6;
+  --mikvah:#2f6fd0; --mikvahSoft:#dbe7fb; --veset:#d98a00; --vesetSoft:#fff0cc; --today:#5b4b8a;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#16141c; --card:#211e2a; --ink:#ece9f3; --muted:#9a93a8; --line:#332f3e;
+    --accent:#a593e0; --periodSoft:#4a2028; --cleanSoft:#173a2b; --mikvahSoft:#1b2d4a; --vesetSoft:#43350f; --today:#a593e0; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 16px) env(safe-area-inset-left)}
+.wrap{max-width:640px;margin:0 auto;padding:10px 10px 0}
+header{display:flex;align-items:center;gap:8px;padding:6px 2px 10px}
+header h1{flex:1;margin:0;font-size:19px;text-align:center;line-height:1.15}
+header h1 small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+button{font:inherit;border:0;border-radius:12px;background:var(--card);color:var(--ink);padding:9px 13px;cursor:pointer}
+.nav{width:42px;height:42px;font-size:20px;padding:0;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.status{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.status b{color:var(--accent)}
+.status .row{margin:2px 0}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.dow{text-align:center;font-size:11px;color:var(--muted);padding:2px 0 4px}
+.cell{background:var(--card);border-radius:9px;overflow:hidden;display:flex;flex-direction:column;min-height:84px;border:2px solid transparent}
+.cell.blank{background:transparent}
+.cell.today{border-color:var(--today)}
+.cell .hd{display:flex;justify-content:space-between;align-items:baseline;padding:2px 4px 0;font-size:12px}
+.cell .hd .he{font-weight:600;font-size:13px;margin-right:3px}
+.cell .hd .ci{color:var(--muted);font-size:10px}
+.half{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:9.5px;line-height:1.1;padding:1px;position:relative;min-height:30px;text-align:center}
+.half.n{border-bottom:1px dashed var(--line)}
+.half .ic{position:absolute;left:3px;top:2px;font-size:9px;opacity:.45}
+.half.period{background:var(--periodSoft)}
+.half.periodStart{background:var(--period);color:#fff}
+.half.clean{background:var(--cleanSoft)}
+.half.mikvah{background:var(--mikvah);color:#fff}
+.half.veset{box-shadow:inset 0 0 0 2px var(--veset)}
+.tag{font-weight:700;border-radius:4px;padding:0 3px;margin:1px 0;white-space:nowrap}
+.tag.v{background:var(--veset);color:#fff}
+.tag.c{color:var(--clean)}
+.tag.p{color:var(--period)}
+.half.periodStart .tag.p,.half.mikvah .tag{color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin:10px 2px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+h2{font-size:15px;margin:18px 4px 8px}
+.list{background:var(--card);border-radius:16px;overflow:hidden}
+.list .it{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+.list .it:last-child{border-bottom:0}
+.list .it .when{flex:1}
+.list .it .when small{display:block;color:var(--muted)}
+.pill{font-size:11px;font-weight:700;padding:3px 7px;border-radius:8px;background:var(--vesetSoft);color:var(--veset);white-space:nowrap}
+.pill.m{background:var(--mikvahSoft);color:var(--mikvah)}
+.pill.h{background:var(--periodSoft);color:var(--period)}
+.empty{padding:14px;color:var(--muted)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tools button{flex:1;min-width:120px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.dim{opacity:.55}
+/* sheet */
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:9}
+.sheet{visibility:hidden;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .22s ease;z-index:10;max-width:640px;margin:0 auto;max-height:85vh;overflow:auto}
+.sheet.open{transform:none;visibility:visible}
+.sheet h3{margin:0 0 2px;font-size:18px}
+.sheet .sub{color:var(--muted);margin-bottom:10px}
+.sheet .info{background:var(--bg);border-radius:12px;padding:9px 12px;margin:8px 0;font-size:14px}
+.sheet .btn{display:block;width:100%;text-align:center;padding:13px;margin:8px 0;border-radius:14px;font-weight:600;background:var(--bg)}
+.btn.red{background:var(--period);color:#fff}
+.btn.green{background:var(--clean);color:#fff}
+.btn.blue{background:var(--accent);color:#fff}
+.btn.ghost{background:transparent;color:var(--muted);font-weight:400}
+.two{display:flex;gap:8px}.two .btn{flex:1}
+.onahpick{display:flex;gap:8px;margin:6px 0}
+.onahpick button{flex:1;padding:10px;background:var(--bg);font-weight:600}
+.onahpick button.on{background:var(--accent);color:#fff}
+.foot{font-size:11px;color:var(--muted);text-align:center;margin:18px 10px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="nav" id="prev" aria-label="Previous month">‹</button>
+    <h1 id="title"></h1>
+    <button class="nav" id="next" aria-label="Next month">›</button>
+  </header>
+  <div class="status" id="status"></div>
+  <div class="grid" id="grid"></div>
+  <div class="legend">
+    <span><i style="background:var(--period)"></i>Period began</span>
+    <span><i style="background:var(--periodSoft)"></i>Period days</span>
+    <span><i style="background:var(--cleanSoft)"></i>7 clean days</span>
+    <span><i style="background:var(--mikvah)"></i>Mikvah night</span>
+    <span><i style="box-shadow:inset 0 0 0 2px var(--veset)"></i>Onah to keep</span>
+    <span>🌙 top = night (evening before) · ☀ bottom = day</span>
+  </div>
+  <div class="tools"><button id="todayBtn">Go to today</button></div>
+  <h2>Coming up</h2>
+  <div class="list" id="upcoming"></div>
+  <h2>Period history</h2>
+  <div class="list" id="history"></div>
+  <h2>Backup</h2>
+  <div class="tools">
+    <button id="exportBtn">Save a backup</button>
+    <button id="importBtn">Restore a backup</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+  <div class="foot">OB = Onah Beinonit (days 30 &amp; 31, full 24 hours) · YH = Yom HaChodesh · HF = Haflaga.<br>
+  Everything is stored only on this phone. Save a backup now and then.<br>
+  Calculations follow the custom set in this app; ask your rav about any doubt.</div>
+</div>
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet"></div>
+
+<script src="logic.js"></script>
+<script>
+(function(){
+'use strict';
+var O = window.Onot, KEY = 'onot.v1';
+var state = load();
+var todayRd = O.rdFromDate(new Date());
+var view = (function(){ var h = O.toHebrew(todayRd); return {y:h.y, m:h.m}; })();
+
+function load(){
+  try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.periods)) return s; } catch(e){}
+  return {periods:[]};
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); render(); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+/* ---- date text ---- */
+function civil(rd, opts){ return O.dateFromRd(rd).toLocaleDateString(undefined, Object.assign({timeZone:'UTC'}, opts)); }
+function hebText(rd){ var h = O.toHebrew(rd); return h.d + ' ' + O.monthName(h.m, h.y); }
+function onahText(d, o){
+  if (o === 0) return 'Night of ' + hebText(d) + ' · ' + civil(d-1, {weekday:'short', month:'short', day:'numeric'}) + ' evening';
+  return 'Day of ' + hebText(d) + ' · ' + civil(d, {weekday:'short', month:'short', day:'numeric'});
+}
+function shortOnah(d, o){
+  return (o === 0 ? '🌙 ' + civil(d-1, {weekday:'short', month:'short', day:'numeric'}) + ' night'
+                  : '☀ ' + civil(d, {weekday:'short', month:'short', day:'numeric'}) + ' day');
+}
+
+/* ---- build per-onah map ---- */
+function buildMap(){
+  var map = {}; // idx -> {cls:Set, tags:[]}
+  function at(d, o){ var k = d*2+o; return map[k] || (map[k] = {cls:{}, tags:[]}); }
+  var ps = O.sorted(state.periods);
+  ps.forEach(function(p, i){
+    var next = ps[i+1] || null, info = O.cycleInfo(p, next);
+    var endD;
+    if (info.hefsek !== undefined) endD = info.hefsek;
+    else endD = next ? next.d - 1 : Math.max(todayRd, p.d);
+    if (next && endD >= next.d) endD = next.d - 1;
+    for (var d = p.d, n = 1; d <= endD; d++, n++){
+      [0,1].forEach(function(o){ if (d*2+o >= p.d*2+p.o) at(d,o).cls.period = 1; });
+      if (n <= 5) at(d,1).tags.push(['p', n === 5 ? 'Day 5' : 'Day ' + n]);
+    }
+    at(p.d, p.o).cls.periodStart = 1;
+    at(p.d, p.o).tags.unshift(['p','Period']);
+    (p.attempts||[]).forEach(function(a){ if (!a.clean) at(a.d,1).tags.push(['p','✗ ' + (a.during7 ? 'not clean' : 'hefsek')]); });
+    if (info.hefsek !== undefined) at(info.hefsek,1).tags.push(['c','Hefsek ✓']);
+    (info.clean||[]).forEach(function(d, k){
+      at(d,0).cls.clean = 1; at(d,1).cls.clean = 1;
+      at(d,1).tags.push(['c', 'Clean ' + (k+1)]);
+    });
+    if (info.mikvah){ at(info.mikvah.d, 0).cls.mikvah = 1; at(info.mikvah.d, 0).tags.push(['m','Mikvah']); }
+  });
+  O.allVesetos(state.periods).forEach(function(v){
+    if (v.d === null) return;
+    var c = at(v.d, v.o); c.cls.veset = 1;
+    if (!c.tags.some(function(t){ return t[0]==='v' && t[1]===v.type; })) c.tags.push(['v', v.type]);
+  });
+  return map;
+}
+
+/* ---- render ---- */
+function render(){
+  todayRd = O.rdFromDate(new Date());
+  var map = buildMap();
+  var y = view.y, m = view.m, start = O.fromHebrew(y, m, 1), len = O.monthLength(m, y);
+  document.getElementById('title').innerHTML =
+    O.monthName(m, y) + ' ' + y + ' · ' + O.monthNameHe(m, y) + ' ' + O.hebNum(y) +
+    '<small>' + civil(start, {month:'short', year:'numeric'}) + ' – ' + civil(start+len-1, {month:'short', year:'numeric'}) + '</small>';
+  var g = document.getElementById('grid'), html = '';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Shabbos'].forEach(function(d){ html += '<div class="dow">'+d+'</div>'; });
+  for (var b = 0; b < O.weekday(start); b++) html += '<div class="cell blank"></div>';
+  for (var i = 0; i < len; i++){
+    var d = start + i;
+    html += '<div class="cell' + (d === todayRd ? ' today' : '') + '">' +
+      '<div class="hd"><span class="he" dir="rtl">' + O.hebNum(i+1).replace(/[׳״]/g,'') + '</span><span class="ci">' +
+      civil(d, {month:'numeric', day:'numeric'}) + '</span></div>' + half(map, d, 0) + half(map, d, 1) + '</div>';
+  }
+  g.innerHTML = html;
+  renderStatus(); renderUpcoming(); renderHistory();
+}
+function half(map, d, o){
+  var c = map[d*2+o] || {cls:{}, tags:[]};
+  var cls = Object.keys(c.cls).join(' ');
+  var tags = c.tags.slice(0,3).map(function(t){ return '<span class="tag ' + t[0] + '">' + t[1] + '</span>'; }).join('');
+  return '<div class="half ' + (o===0?'n ':'') + cls + '" data-d="' + d + '" data-o="' + o + '"><span class="ic">' + (o===0?'🌙':'☀') + '</span>' + tags + '</div>';
+}
+
+function current(){
+  var ps = O.sorted(state.periods), p = null, i;
+  for (i = ps.length-1; i >= 0; i--) if (ps[i].d <= todayRd){ p = ps[i]; break; }
+  return p;
+}
+function renderStatus(){
+  var el = document.getElementById('status'), p = current(), rows = [];
+  if (!p){ el.innerHTML = '<div class="row">Tap the <b>🌙 night</b> or <b>☀ day</b> half of a date to enter when a period began. The onot will fill in by themselves.</div>'; return; }
+  var info = O.cycleInfo(p, null), dayN = todayRd - p.d + 1;
+  if (info.hefsek === undefined){
+    rows.push('Period began ' + shortOnah(p.d, p.o) + ' · today is <b>day ' + dayN + '</b>.');
+    if (todayRd < info.earliestHefsek) rows.push('Earliest hefsek tahara: <b>' + civil(info.earliestHefsek, {weekday:'long', month:'short', day:'numeric'}) + '</b> before sunset (day 5).');
+    else rows.push('Hefsek tahara can be done now (before sunset). Tap today to record it.');
+  } else if (info.mikvah && todayRd >= info.mikvah.d){
+    rows.push('Mikvah night was ' + civil(info.mikvah.d-1, {weekday:'short', month:'short', day:'numeric'}) + '.');
+  } else {
+    var k = todayRd - info.hefsek;
+    if (k <= 0) rows.push('Hefsek done today ✓. Clean day 1 is tomorrow.');
+    else rows.push('Today is <b>clean day ' + k + ' of 7</b>.');
+    if (info.mikvah) rows.push('Mikvah night: <b>' + civil(info.mikvah.d-1, {weekday:'long', month:'short', day:'numeric'}) + '</b> after nightfall.');
+  }
+  var up = upcomingVesetos().slice(0,1);
+  if (up.length) rows.push('Next onah to keep: <b>' + shortOnah(up[0].d, up[0].o) + '</b> (' + up[0].types.join(', ') + ').');
+  el.innerHTML = rows.map(function(r){ return '<div class="row">'+r+'</div>'; }).join('');
+}
+function upcomingVesetos(){
+  var by = {};
+  O.allVesetos(state.periods).forEach(function(v){
+    if (v.d === null || v.d < todayRd) return;
+    var k = v.d*2+v.o; (by[k] = by[k] || {d:v.d, o:v.o, types:[], labels:[]});
+    if (by[k].types.indexOf(v.type) < 0){ by[k].types.push(v.type); by[k].labels.push(v.label + (v.prior ? ' – from earlier period' : '')); }
+  });
+  return Object.keys(by).map(Number).sort(function(a,b){return a-b;}).map(function(k){ return by[k]; });
+}
+function renderUpcoming(){
+  var el = document.getElementById('upcoming'), items = [];
+  var p = current();
+  if (p){
+    var info = O.cycleInfo(p, null);
+    if (info.hefsek === undefined && info.earliestHefsek >= todayRd)
+      items.push({k: info.earliestHefsek*2+1, h:'<span class="pill h">Hefsek</span>', t:'Earliest hefsek tahara', s: civil(info.earliestHefsek, {weekday:'long', month:'short', day:'numeric'}) + ' before sunset'});
+    if (info.mikvah && info.mikvah.d >= todayRd)
+      items.push({k: info.mikvah.d*2, h:'<span class="pill m">Mikvah</span>', t:'Mikvah night', s: civil(info.mikvah.d-1, {weekday:'long', month:'short', day:'numeric'}) + ' after nightfall'});
+  }
+  upcomingVesetos().forEach(function(v){
+    items.push({k: v.d*2+v.o, h:'<span class="pill">' + v.types.join(' · ') + '</span>', t: v.labels.join(', '), s: onahText(v.d, v.o) + (v.o===1 ? ' (full day)' : ' (full night)')});
+  });
+  // veset notes (e.g. missing 30th)
+  O.allVesetos(state.periods).forEach(function(v){ if (v.d === null && v.note && O.sorted(state.periods).slice(-1)[0].id === v.from) items.push({k: 1e12, h:'<span class="pill">YH</span>', t:'Yom HaChodesh', s: v.note}); });
+  items.sort(function(a,b){ return a.k-b.k; });
+  el.innerHTML = items.length ? items.slice(0,12).map(function(i){
+    return '<div class="it"><div class="when">' + i.t + '<small>' + i.s + '</small></div>' + i.h + '</div>';
+  }).join('') : '<div class="empty">Nothing coming up yet.</div>';
+}
+function renderHistory(){
+  var el = document.getElementById('history'), ps = O.sorted(state.periods).reverse();
+  el.innerHTML = ps.length ? ps.slice(0,24).map(function(p, i){
+    var older = ps[i+1], gap = older ? (p.d - older.d + 1) + '-day haflaga' : 'first entry';
+    var hs = p.hefsek && p.hefsek.clean ? 'hefsek ' + civil(p.hefsek.d, {month:'short', day:'numeric'}) : 'no hefsek yet';
+    return '<div class="it" data-goto="' + p.d + '"><div class="when">' + onahText(p.d, p.o) + '<small>' + gap + ' · ' + hs + '</small></div><span class="pill h">›</span></div>';
+  }).join('') : '<div class="empty">No periods entered yet.</div>';
+}
+
+/* ---- sheet ---- */
+var sheet = document.getElementById('sheet'), shade = document.getElementById('shade');
+function openSheet(html){ sheet.innerHTML = html; shade.style.display = 'block'; requestAnimationFrame(function(){ sheet.classList.add('open'); }); }
+function closeSheet(){ sheet.classList.remove('open'); shade.style.display = 'none'; }
+shade.onclick = closeSheet;
+
+function periodFor(d){ // latest period that started on or before day d
+  var ps = O.sorted(state.periods), p = null;
+  ps.forEach(function(x){ if (x.d <= d) p = x; });
+  return p;
+}
+function nextAfter(p){ var ps = O.sorted(state.periods), i = ps.indexOf(p); return ps[i+1] || null; }
+
+function tap(d, o){
+  var startHere = state.periods.filter(function(p){ return p.d === d && p.o === o; })[0];
+  var p = periodFor(d), html = '';
+  html += '<h3>' + (o===0 ? '🌙 Night' : '☀ Day') + ' · ' + hebText(d) + '</h3>';
+  html += '<div class="sub">' + (o===0 ? civil(d-1,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', evening (from sunset)' : civil(d,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', daytime (until sunset)') + '</div>';
+
+  var vs = O.allVesetos(state.periods).filter(function(v){ return v.d === d && v.o === o; });
+  if (vs.length) html += '<div class="info">Onah to keep: <b>' + vs.map(function(v){ return v.label + (v.prior?' (from earlier period)':''); }).join(', ') + '</b></div>';
+
+
+  if (p){
+    var next = nextAfter(p), info = O.cycleInfo(p, next), dayN = d - p.d + 1;
+    var inRange = !next || d < next.d;
+    if (inRange){
+      if (info.hefsek === undefined){
+        if (d < info.earliestHefsek){
+          html += '<div class="info">Day ' + dayN + ' of the period. Earliest hefsek tahara is ' + civil(info.earliestHefsek,{weekday:'long', month:'short', day:'numeric'}) + ' (day 5).</div>';
+        } else {
+          html += '<div class="info">Day ' + dayN + ' since the period began. Did she do a hefsek tahara on this day (before sunset)?</div>';
+          html += '<div class="two"><button class="btn green" data-act="hefsek" data-clean="1" data-id="' + p.id + '" data-d="' + d + '">Hefsek — clean ✓</button>' +
+                  '<button class="btn" data-act="hefsek" data-clean="0" data-id="' + p.id + '" data-d="' + d + '">Not clean ✗</button></div>';
+          var fails = (p.attempts||[]).filter(function(a){ return a.d === d && !a.clean; });
+          if (fails.length) html += '<button class="btn ghost" data-act="clearfail" data-id="' + p.id + '" data-d="' + d + '">Remove the ✗ on this day</button>';
+        }
+      } else if (d === info.hefsek){
+        html += '<div class="info">Hefsek tahara was clean on this day ✓</div>';
+        html += '<button class="btn" data-act="undohefsek" data-id="' + p.id + '">Undo hefsek</button>';
+      } else if (d > info.hefsek && d <= info.hefsek + 7){
+        html += '<div class="info">Clean day ' + (d - info.hefsek) + ' of 7.' + (info.mikvah ? ' Mikvah night: ' + civil(info.mikvah.d-1,{weekday:'long', month:'short', day:'numeric'}) + '.' : '') + '</div>';
+        html += '<button class="btn" data-act="break" data-id="' + p.id + '" data-d="' + d + '">Not clean on this day (needs a new hefsek)</button>';
+      } else if (info.mikvah && d === info.mikvah.d && o === 0){
+        html += '<div class="info">Mikvah night 💧</div>';
+      }
+    }
+  }
+  if (startHere){
+    html += '<div class="info">A period began at this onah.</div>';
+    html += '<button class="btn" data-act="remove" data-id="' + startHere.id + '">Remove this period entry</button>';
+  } else {
+    html += '<button class="btn red" data-act="add" data-d="' + d + '" data-o="' + o + '">She got her period now</button>';
+  }
+  html += '<button class="btn ghost" data-act="close">Close</button>';
+  openSheet(html);
+}
+
+sheet.addEventListener('click', function(e){
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var act = b.dataset.act, id = b.dataset.id, d = +b.dataset.d;
+  var p = state.periods.filter(function(x){ return x.id === id; })[0];
+  if (act === 'close') return closeSheet();
+  if (act === 'add'){
+    var o = +b.dataset.o, open = periodFor(d);
+    if (open && !(open.hefsek && open.hefsek.clean) && d - open.d < 5 && !confirm('A period already began on ' + civil(open.d,{month:'short', day:'numeric'}) + ' and has no hefsek yet. Add a new period anyway?')) return;
+    state.periods.push({id: uid(), d: d, o: o, hefsek: null, attempts: []});
+  } else if (act === 'remove'){
+    if (!confirm('Remove this period entry? Its onot will be removed too.')) return;
+    state.periods = state.periods.filter(function(x){ return x.id !== id; });
+  } else if (act === 'hefsek'){
+    if (b.dataset.clean === '1') p.hefsek = {d: d, clean: true};
+    else (p.attempts = p.attempts || []).push({d: d, clean: false});
+  } else if (act === 'clearfail'){
+    p.attempts = (p.attempts||[]).filter(function(a){ return a.d !== d; });
+  } else if (act === 'undohefsek'){
+    p.hefsek = null;
+  } else if (act === 'break'){
+    if (!confirm('Mark this day as not clean? The 7 clean days will need to start again after a new hefsek.')) return;
+    p.hefsek = null; (p.attempts = p.attempts || []).push({d: d, clean: false, during7: true});
+  }
+  closeSheet(); save();
+});
+
+document.getElementById('grid').addEventListener('click', function(e){
+  var h = e.target.closest('.half[data-d]'); if (h) tap(+h.dataset.d, +h.dataset.o);
+});
+document.getElementById('history').addEventListener('click', function(e){
+  var h = e.target.closest('[data-goto]'); if (!h) return;
+  var x = O.toHebrew(+h.dataset.goto); view = {y:x.y, m:x.m}; render(); window.scrollTo({top:0, behavior:'smooth'});
+});
+function go(dir){ view = dir > 0 ? O.nextMonth(view.y, view.m) : O.prevMonth(view.y, view.m); render(); }
+document.getElementById('prev').onclick = function(){ go(-1); };
+document.getElementById('next').onclick = function(){ go(1); };
+document.getElementById('todayBtn').onclick = function(){ var h = O.toHebrew(todayRd); view = {y:h.y, m:h.m}; render(); };
+// swipe between months
+var sx = null, sy = null, grid = document.getElementById('grid');
+grid.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+grid.addEventListener('touchend', function(e){
+  if (sx === null) return; var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+});
+
+/* ---- backup ---- */
+document.getElementById('exportBtn').onclick = function(){
+  var data = JSON.stringify({app:'onot', version:1, saved:new Date().toISOString(), periods: state.periods}, null, 1);
+  var name = 'onot-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  var file;
+  try { file = new File([data], name, {type:'application/json'}); } catch(e){}
+  if (file && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], title:'Onot backup'}).catch(function(){});
+  } else {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+};
+document.getElementById('importBtn').onclick = function(){ document.getElementById('importFile').click(); };
+document.getElementById('importFile').onchange = function(e){
+  var f = e.target.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function(){
+    try {
+      var s = JSON.parse(r.result);
+      if (!Array.isArray(s.periods)) throw 0;
+      if (!confirm('Replace what is on this phone with the backup (' + s.periods.length + ' periods)?')) return;
+      state = {periods: s.periods}; save();
+    } catch(err){ alert('That file is not an Onot backup.'); }
+  };
+  r.readAsText(f); e.target.value = '';
+};
+
+// refresh "today" when the app comes back to the foreground
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+render();
+})();
+</script>
+</body>
+</html>
