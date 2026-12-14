@@ -117,7 +117,7 @@ h2{font-size:15px;margin:18px 4px 8px}
   <div class="tools">
     <button id="exportBtn">Save a backup</button>
     <button id="importBtn">Restore a backup</button>
-    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <input type="file" id="importFile" accept=".txt,.json,text/plain,application/json" hidden>
   </div>
   <div class="foot">OB = Onah Beinonit (days 30 &amp; 31, full 24 hours) · YH = Yom HaChodesh · HF = Haflaga.<br>
   Everything is stored only on this phone. Save a backup now and then.<br>
@@ -385,15 +385,19 @@ grid.addEventListener('touchend', function(e){
 /* ---- backup ---- */
 document.getElementById('exportBtn').onclick = function(){
   var data = JSON.stringify({app:'onot', version:1, saved:new Date().toISOString(), periods: state.periods}, null, 1);
-  var name = 'onot-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  // Android only shares plain-text files, so the backup is a .txt file
+  var name = 'onot-backup-' + new Date().toISOString().slice(0,10) + '.txt';
   var file;
-  try { file = new File([data], name, {type:'application/json'}); } catch(e){}
-  if (file && navigator.canShare && navigator.canShare({files:[file]})){
-    navigator.share({files:[file], title:'Onot backup'}).catch(function(){});
-  } else {
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
-    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  try { file = new File([data], name, {type:'text/plain'}); } catch(e){}
+  function download(){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'text/plain'}));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ a.remove(); }, 1000);
+    alert('Backup saved to your Downloads folder as ' + name + '.');
   }
+  if (file && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], title:'Onot backup'}).catch(function(err){ if (!err || err.name !== 'AbortError') download(); });
+  } else download();
 };
 document.getElementById('importBtn').onclick = function(){ document.getElementById('importFile').click(); };
 document.getElementById('importFile').onchange = function(e){
