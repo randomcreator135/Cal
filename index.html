@@ -311,6 +311,14 @@ function tap(d, o){
   html += '<h3>' + (o===0 ? '🌙 Night' : '☀ Day') + ' · ' + hebText(d) + '</h3>';
   html += '<div class="sub">' + (o===0 ? civil(d-1,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', evening (from shkia ' + hm(shkia(d-1)) + ')' : civil(d,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', daytime (until shkia ' + hm(shkia(d)) + ')') + '</div>';
 
+  // zmanim + reminders for the civil day of this box
+  var cd = o === 1 ? d : d - 1, c = coords();
+  var u = O.dateFromRd(cd), dayStart = new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime(), dayEnd = dayStart + 86400000;
+  var rems = rem.plan === 'off' ? [] : reminders(true).filter(function(x){ return x.at >= dayStart && x.at < dayEnd; });
+  if (rems.length){
+    html += '<div class="info"><b>Zmanim</b> · ' + PLACE_NAME() + '<br>Sunrise ' + hm(O.sunrise(cd, c[0], c[1])) + ' · Shkia <b>' + hm(O.sunset(cd, c[0], c[1])) + '</b> · Tzeis ' + hm(O.tzeis(cd, c[0], c[1])) + '</div>';
+    html += '<div class="info"><b>Reminders this day</b>' + (window.AndroidApp ? '' : ' <small>(sent by the Android app)</small>') + rems.map(function(x){ return '<div>' + hm(x.at) + ' – ' + x.text + '</div>'; }).join('') + '</div>';
+  }
   var vs = O.allVesetos(state.periods).filter(function(v){ return v.d === d && v.o === o; });
   if (vs.length) html += '<div class="info">Onah to keep: <b>' + vs.map(function(v){ return v.label + (v.prior?' (from earlier period)':''); }).join(', ') + '</b></div>';
 
@@ -444,12 +452,13 @@ function coords(){
   if (rem.place === 'custom'){ var c = (rem.custom||'').split(/[ ,]+/).map(Number); if (c.length >= 2 && !isNaN(c[0]) && !isNaN(c[1])) return c; }
   var pl = PLACES.filter(function(x){ return x[0] === rem.place; })[0] || PLACES[0]; return [pl[2], pl[3]];
 }
+function PLACE_NAME(){ if (rem.place === 'custom') return 'your location'; var pl = PLACES.filter(function(x){ return x[0] === rem.place; })[0] || PLACES[0]; return pl[1]; }
 function shkia(rd){ var c = coords(); return O.sunset(rd, c[0], c[1]); }
 function hm(ms){ return new Date(ms).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
 function at(rd, hhmm){ var u = O.dateFromRd(rd), t = hhmm.split(':'); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), +t[0], +t[1]).getTime(); }
 var MIN = 60000;
-function reminders(){
-  var out = {}, now = Date.now(), horizon = todayRd + 75, plan = rem.plan;
+function reminders(all){
+  var out = {}, now = all ? 0 : Date.now(), horizon = todayRd + 75, plan = rem.plan;
   if (plan === 'off') return [];
   function add(ms, text){ if (!ms || ms <= now) return; (out[ms] = out[ms] || []).push(text); }
   function beforeShkia(rd, what){ var s = shkia(rd); if (!s) return;
