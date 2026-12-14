@@ -76,6 +76,30 @@ h2{font-size:15px;margin:18px 4px 8px}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:9}
 .sheet{visibility:hidden;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .22s ease;z-index:10;max-width:640px;margin:0 auto;max-height:85vh;overflow:auto}
 .sheet.open{transform:none;visibility:visible}
+.sh-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.sh-top>div{flex:1}
+.sh-date{font-size:20px;font-weight:700}
+.sh-heb{color:var(--muted);margin-top:2px}
+.x{width:34px;height:34px;padding:0;border-radius:17px;background:var(--bg);color:var(--muted);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:20px}
+.chip.v{background:var(--vesetSoft);color:var(--veset)}
+.chip.p{background:var(--periodSoft);color:var(--period)}
+.chip.c{background:var(--cleanSoft);color:var(--clean)}
+.chip.m{background:var(--mikvahSoft);color:var(--mikvah)}
+.zm{display:flex;background:var(--bg);border-radius:14px;padding:10px 4px;margin-bottom:12px;text-align:center}
+.zm>div{flex:1;font-size:16px;font-weight:600}
+.zm>div+div{border-left:1px solid var(--line)}
+.zm small{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-bottom:2px}
+.zm .hi{color:var(--accent)}
+.rems{margin-bottom:8px}
+.rems .lbl,.note{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 2px 6px}
+.note{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin:10px 2px 2px}
+.rr{display:flex;gap:12px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.rr:last-child{border-bottom:0}
+.rr b{min-width:68px;color:var(--accent)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:13px;font-weight:500;margin:4px 0}
+.btn.danger{color:var(--period)}
 .sheet h3{margin:0 0 2px;font-size:18px}
 .sheet .sub{color:var(--muted);margin-bottom:10px}
 .sheet .info{background:var(--bg);border-radius:12px;padding:9px 12px;margin:8px 0;font-size:14px}
@@ -248,7 +272,7 @@ function renderStatus(){
     var k = todayRd - info.hefsek;
     if (k <= 0) rows.push('Hefsek done today ✓. Clean day 1 is tomorrow.');
     else rows.push('Today is <b>clean day ' + k + ' of 7</b>.');
-    if (info.mikvah) rows.push('Mikvah night: <b>' + civil(info.mikvah.d-1, {weekday:'long', month:'short', day:'numeric'}) + '</b> after nightfall.');
+    if (info.mikvah) rows.push('Mikvah night: <b>' + civil(info.mikvah.d-1, {weekday:'long', month:'short', day:'numeric'}) + '</b>, tzeis ' + hm(shkia(info.mikvah.d-1) + 72*60000) + '.');
   }
   var up = upcomingVesetos().slice(0,1);
   if (up.length) rows.push('Next onah to keep: <b>' + shortOnah(up[0].d, up[0].o) + '</b> (' + up[0].types.join(', ') + ').');
@@ -307,54 +331,55 @@ function nextAfter(p){ var ps = O.sorted(state.periods), i = ps.indexOf(p); retu
 
 function tap(d, o){
   var startHere = state.periods.filter(function(p){ return p.d === d && p.o === o; })[0];
-  var p = periodFor(d), html = '';
-  html += '<h3>' + (o===0 ? '🌙 Night' : '☀ Day') + ' · ' + hebText(d) + '</h3>';
-  html += '<div class="sub">' + (o===0 ? civil(d-1,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', evening (from shkia ' + hm(shkia(d-1)) + ')' : civil(d,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) + ', daytime (until shkia ' + hm(shkia(d)) + ')') + '</div>';
+  var p = periodFor(d), cd = o === 1 ? d : d - 1, c = coords();
+  var chips = [], note = '', acts = '';
+  function chip(cls, t){ chips.push('<span class="chip ' + cls + '">' + t + '</span>'); }
 
-  // zmanim + reminders for the civil day of this box
-  var cd = o === 1 ? d : d - 1, c = coords();
-  var u = O.dateFromRd(cd), dayStart = new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime(), dayEnd = dayStart + 86400000;
-  var rems = rem.plan === 'off' ? [] : reminders(true).filter(function(x){ return x.at >= dayStart && x.at < dayEnd; });
-  if (rems.length){
-    html += '<div class="info"><b>Zmanim</b> · ' + PLACE_NAME() + '<br>Sunrise ' + hm(O.sunrise(cd, c[0], c[1])) + ' · Shkia <b>' + hm(O.sunset(cd, c[0], c[1])) + '</b> · Tzeis ' + hm(O.tzeis(cd, c[0], c[1])) + '</div>';
-    html += '<div class="info"><b>Reminders this day</b>' + (window.AndroidApp ? '' : ' <small>(sent by the Android app)</small>') + rems.map(function(x){ return '<div>' + hm(x.at) + ' – ' + x.text + '</div>'; }).join('') + '</div>';
-  }
-  var vs = O.allVesetos(state.periods).filter(function(v){ return v.d === d && v.o === o; });
-  if (vs.length) html += '<div class="info">Onah to keep: <b>' + vs.map(function(v){ return v.label + (v.prior?' (from earlier period)':''); }).join(', ') + '</b></div>';
-
-
+  O.allVesetos(state.periods).filter(function(v){ return v.d === d && v.o === o; }).forEach(function(v){
+    chip('v', v.label.replace(/ \(.*\)/, '') + (v.prior ? ' (earlier)' : ''));
+  });
+  if (startHere) chip('p', 'Period began');
   if (p){
     var next = nextAfter(p), info = O.cycleInfo(p, next), dayN = d - p.d + 1;
-    var inRange = !next || d < next.d;
-    if (inRange){
+    if (!next || d < next.d){
       if (info.hefsek === undefined){
-        if (d < info.earliestHefsek){
-          html += '<div class="info">Day ' + dayN + ' of the period. Earliest hefsek tahara is ' + civil(info.earliestHefsek,{weekday:'long', month:'short', day:'numeric'}) + ' (day 5).</div>';
-        } else {
-          html += '<div class="info">Day ' + dayN + ' since the period began. Did she do a hefsek tahara on this day (before sunset)?</div>';
-          html += '<div class="two"><button class="btn green" data-act="hefsek" data-clean="1" data-id="' + p.id + '" data-d="' + d + '">Hefsek — clean ✓</button>' +
+        if (!startHere) chip('p', 'Period day ' + dayN);
+        if (d < info.earliestHefsek) note = 'Hefsek possible from ' + civil(info.earliestHefsek, {weekday:'short', month:'short', day:'numeric'}) + ' (day 5)';
+        else {
+          note = 'Hefsek tahara today?';
+          acts += '<div class="two"><button class="btn green" data-act="hefsek" data-clean="1" data-id="' + p.id + '" data-d="' + d + '">Clean ✓</button>' +
                   '<button class="btn" data-act="hefsek" data-clean="0" data-id="' + p.id + '" data-d="' + d + '">Not clean ✗</button></div>';
-          var fails = (p.attempts||[]).filter(function(a){ return a.d === d && !a.clean; });
-          if (fails.length) html += '<button class="btn ghost" data-act="clearfail" data-id="' + p.id + '" data-d="' + d + '">Remove the ✗ on this day</button>';
+          if ((p.attempts||[]).some(function(a){ return a.d === d && !a.clean; }))
+            acts += '<button class="btn ghost" data-act="clearfail" data-id="' + p.id + '" data-d="' + d + '">Remove the ✗ on this day</button>';
         }
       } else if (d === info.hefsek){
-        html += '<div class="info">Hefsek tahara was clean on this day ✓</div>';
-        html += '<button class="btn" data-act="undohefsek" data-id="' + p.id + '">Undo hefsek</button>';
-      } else if (d > info.hefsek && d <= info.hefsek + 7){
-        html += '<div class="info">Clean day ' + (d - info.hefsek) + ' of 7.' + (info.mikvah ? ' Mikvah night: ' + civil(info.mikvah.d-1,{weekday:'long', month:'short', day:'numeric'}) + '.' : '') + '</div>';
-        html += '<button class="btn" data-act="break" data-id="' + p.id + '" data-d="' + d + '">Not clean on this day (needs a new hefsek)</button>';
-      } else if (info.mikvah && d === info.mikvah.d && o === 0){
-        html += '<div class="info">Mikvah night 💧</div>';
+        chip('c', 'Hefsek ✓');
+        acts += '<button class="btn small" data-act="undohefsek" data-id="' + p.id + '">Undo hefsek</button>';
+      } else if (d > info.hefsek && d <= info.hefsek + 7 && !(info.mikvah && d === info.mikvah.d && o === 0)){
+        chip('c', 'Clean day ' + (d - info.hefsek) + ' of 7');
+        acts += '<button class="btn small" data-act="break" data-id="' + p.id + '" data-d="' + d + '">Not clean this day</button>';
       }
+      if (info.mikvah && d === info.mikvah.d && o === 0) chip('m', 'Mikvah night');
     }
   }
-  if (startHere){
-    html += '<div class="info">A period began at this onah.</div>';
-    html += '<button class="btn" data-act="remove" data-id="' + startHere.id + '">Remove this period entry</button>';
-  } else {
-    html += '<button class="btn red" data-act="add" data-d="' + d + '" data-o="' + o + '">Got period</button>';
-  }
-  html += '<button class="btn ghost" data-act="close">Close</button>';
+
+  var u = O.dateFromRd(cd), dayStart = new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime();
+  var rems = rem.plan === 'off' ? [] : reminders(true).filter(function(x){ return x.at >= dayStart && x.at < dayStart + 86400000; });
+  var sh = O.sunset(cd, c[0], c[1]);
+
+  var html = '<div class="sh-top"><div><div class="sh-date">' + civil(cd, {weekday:'long', month:'short', day:'numeric'}) + '</div>' +
+    '<div class="sh-heb">' + (o === 1 ? '☀ Day' : '🌙 Night') + ' · ' + hebText(d) + '</div></div>' +
+    '<button class="x" data-act="close" aria-label="Close">✕</button></div>';
+  if (chips.length) html += '<div class="chips">' + chips.join('') + '</div>';
+  html += '<div class="zm"><div><small>Sunrise</small>' + hm(O.sunrise(cd, c[0], c[1])) + '</div>' +
+    '<div class="hi"><small>Shkia</small>' + hm(sh) + '</div>' +
+    '<div><small>Tzeis (72)</small>' + hm(sh + 72*MIN) + '</div></div>';
+  if (rems.length) html += '<div class="rems"><div class="lbl">Reminders</div>' + rems.map(function(x){
+    return '<div class="rr"><b>' + hm(x.at) + '</b><span>' + x.short + '</span></div>'; }).join('') + '</div>';
+  if (note) html += '<div class="note">' + note + '</div>';
+  html += acts;
+  if (startHere) html += '<button class="btn ghost danger" data-act="remove" data-id="' + startHere.id + '">Remove this period entry</button>';
+  else html += '<button class="btn red" data-act="add" data-d="' + d + '" data-o="' + o + '">Got period</button>';
   openSheet(html);
 }
 
@@ -460,41 +485,42 @@ var MIN = 60000;
 function reminders(all){
   var out = {}, now = all ? 0 : Date.now(), horizon = todayRd + 75, plan = rem.plan;
   if (plan === 'off') return [];
-  function add(ms, text){ if (!ms || ms <= now) return; (out[ms] = out[ms] || []).push(text); }
-  function beforeShkia(rd, what){ var s = shkia(rd); if (!s) return;
-    add(s - 30*MIN, what + ' (30 min to shkia, ' + hm(s) + ')'); add(s - 15*MIN, what + ' (15 min to shkia, ' + hm(s) + ')'); }
+  function add(ms, text, short){ if (!ms || ms <= now) return; (out[ms] = out[ms] || []).push([text, short || text]); }
+  function beforeShkia(rd, what, short){ var s = shkia(rd); if (!s) return;
+    add(s - 30*MIN, what + ' (30 min to shkia, ' + hm(s) + ')', short + ' · 30 min to shkia');
+    add(s - 15*MIN, what + ' (15 min to shkia, ' + hm(s) + ')', short + ' · 15 min to shkia'); }
   var p = current();
   if (p){
     var info = O.cycleInfo(p, null);
     // hefsek: from day 5 until a clean hefsek is entered (both plans)
-    if (info.hefsek === undefined) for (var d = Math.max(info.earliestHefsek, todayRd); d < info.earliestHefsek + 10; d++) beforeShkia(d, 'Hefsek tahara');
+    if (info.hefsek === undefined) for (var d = Math.max(info.earliestHefsek, todayRd); d < info.earliestHefsek + 10; d++) beforeShkia(d, 'Hefsek tahara', 'Hefsek tahara');
     // 7 clean days (plan 1)
     if (plan === 'full') (info.clean||[]).forEach(function(d, k){
-      add(at(d, rem.am), 'Clean day ' + (k+1) + ' of 7: morning bedika');
-      beforeShkia(d, 'Clean day ' + (k+1) + ' of 7: bedika');
+      add(at(d, rem.am), 'Clean day ' + (k+1) + ' of 7: morning bedika', 'Morning bedika');
+      beforeShkia(d, 'Clean day ' + (k+1) + ' of 7: bedika', 'Bedika');
     });
     // mikvah morning (both plans)
-    if (info.mikvah) add(at(info.mikvah.d - 1, rem.am), 'Tonight is mikvah night (shkia ' + hm(shkia(info.mikvah.d - 1)) + ')');
+    if (info.mikvah) add(at(info.mikvah.d - 1, rem.am), 'Tonight is mikvah night (shkia ' + hm(shkia(info.mikvah.d - 1)) + ')', 'Mikvah tonight');
   }
   var vs = upcomingVesetos().filter(function(v){ return v.d <= horizon; });
   if (plan === 'full') vs.forEach(function(v){
     var t = v.types.join(', ');
     if (v.o === 1){
-      add(at(v.d, rem.am), 'Onah today (daytime, until shkia ' + hm(shkia(v.d)) + '): ' + t);
-      beforeShkia(v.d, 'Bedika for today\'s onah (' + t + ')');
+      add(at(v.d, rem.am), 'Onah today (daytime, until shkia ' + hm(shkia(v.d)) + '): ' + t, 'Onah today (' + t + ')');
+      beforeShkia(v.d, 'Bedika for today\'s onah (' + t + ')', 'Onah bedika');
     } else {
       var s = shkia(v.d - 1);
-      add(s - 30*MIN, 'Onah tonight from shkia (' + hm(s) + '): ' + t);
-      add(at(v.d, rem.am), 'Bedika for last night\'s onah (' + t + ')');
+      add(s - 30*MIN, 'Onah tonight from shkia (' + hm(s) + '): ' + t, 'Onah tonight (' + t + ')');
+      add(at(v.d, rem.am), 'Bedika for last night\'s onah (' + t + ')', 'Bedika for last night\'s onah');
     }
   });
   if (plan === 'basic'){
     // only after onah beinonit is over (end of day 31 = shkia): reminder to do a bedika
     var obEnd = {};
     vs.forEach(function(v){ if (v.types.indexOf('OB') >= 0) obEnd.d = Math.max(obEnd.d || 0, v.d); });
-    if (obEnd.d){ var e = shkia(obEnd.d); add(e + 5*MIN, 'Onah beinonit is over: time for a bedika'); }
+    if (obEnd.d){ var e = shkia(obEnd.d); add(e + 5*MIN, 'Onah beinonit is over: time for a bedika', 'Bedika after onah beinonit'); }
   }
-  return Object.keys(out).map(Number).sort(function(a,b){return a-b;}).map(function(ms){ return {at: ms, text: out[ms].join(' · ')}; });
+  return Object.keys(out).map(Number).sort(function(a,b){return a-b;}).map(function(ms){ return {at: ms, text: out[ms].map(function(x){ return x[0]; }).join(' · '), short: out[ms].map(function(x){ return x[1]; }).join(' · ')}; });
 }
 function syncReminders(){
   if (!window.AndroidApp || !window.AndroidApp.setReminders) return;
