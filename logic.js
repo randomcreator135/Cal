@@ -145,7 +145,7 @@
   // All vesetos to observe. Onah beinonit comes only from the latest period.
   // Yom hachodesh / haflaga of an earlier period are kept if they fall at or after
   // the next period's start (they were still pending and not yet uprooted).
-  function allVesetos(periods) {
+  function allVesetos(periods, opts) {
     var ps = sorted(periods), res = [];
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i], next = ps[i + 1] || null, gaps = [];
@@ -155,6 +155,27 @@
         if (v.type === 'OB' || v.d === null) return;
         if (idx(v) >= idx(next)) res.push(Object.assign({}, v, { prior: true }));
       });
+    }
+    if (opts && opts.ohrZarua) {
+      // Ohr Zarua: also keep the onah right before each veset onah.
+      // Onah beinonit (24h): only when she saw at night -> the daytime of day 29.
+      var have = {}, extra = [];
+      res.forEach(function (v) { if (v.d !== null) have[idx(v)] = 1; });
+      var seen = {};
+      res.forEach(function (v) {
+        if (v.d === null) return;
+        var before;
+        if (v.type === 'OB') {
+          var src = ps.filter(function (x) { return x.id === v.from; })[0];
+          if (!src || src.o !== 0 || v.d !== src.d + 29 || v.o !== 0) return;
+          before = { d: v.d - 1, o: 1 };
+        } else before = fromIdx(idx(v) - 1);
+        var k = idx(before);
+        if (have[k] || seen[k + v.type]) return;
+        seen[k + v.type] = 1;
+        extra.push({ d: before.d, o: before.o, type: 'OZ', label: 'Ohr Zarua (before ' + (v.type === 'OB' ? 'Onah Beinonit' : v.label.replace(/ \(.*\)/, '')) + ')', from: v.from, prior: v.prior });
+      });
+      res = res.concat(extra);
     }
     return res;
   }

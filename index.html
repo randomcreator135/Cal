@@ -55,6 +55,8 @@ button{font:inherit;border:0;border-radius:12px;background:var(--card);color:var
 .tag{font-weight:700;border-radius:4px;padding:0 3px;margin:1px 0;white-space:nowrap}
 .tag.v{background:var(--veset);color:#fff}
 .tag.c{color:var(--clean)}
+.tag.oz{background:var(--vesetSoft);color:var(--veset)}
+.half.ozOnly{box-shadow:inset 0 0 0 2px var(--vesetSoft)}
 .tag.p{color:var(--period)}
 .half.periodStart .tag.p,.half.mikvah .tag{color:#fff}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin:10px 2px}
@@ -137,6 +139,7 @@ h2{font-size:15px;margin:18px 4px 8px}
     <span><i style="background:var(--cleanSoft)"></i>7 clean days</span>
     <span><i style="background:var(--mikvah)"></i>Mikvah night</span>
     <span><i style="box-shadow:inset 0 0 0 2px var(--veset)"></i>Onah to keep</span>
+    <span><i style="background:var(--vesetSoft)"></i>OZ = Ohr Zarua</span>
     <span>☀ top = daytime · 🌙 bottom = that evening, which is already the next Hebrew date (shown in the corner, e.g. <b style="color:var(--accent)">ה</b>)</span>
   </div>
   <div class="tools"><button id="todayBtn">Go to today</button></div>
@@ -150,6 +153,7 @@ h2{font-size:15px;margin:18px 4px 8px}
       <select data-k="plan"><option value="full">Plan 1 – Full</option><option value="basic">Plan 2 – Basic</option><option value="off">Off</option></select></label>
     <label class="it appOnly" hidden><span class="when">Morning reminder time</span><input type="time" data-k="am"></label>
     <label class="it appOnly" hidden><span class="when">Bedtime<small>For the optional bedika on a night onah (Plan 1)</small></span><input type="time" data-k="bed"></label>
+    <label class="it"><span class="when">Ohr Zarua<small>Also keep the onah before each veset (shown as OZ)</small></span><select data-k="oz"><option value="on">On</option><option value="off">Off</option></select></label>
     <label class="it"><span class="when">Location for shkia<small id="shkiaToday"></small></span><select data-k="place" id="placeSel"></select></label>
     <label class="it" id="customRow" hidden><span class="when">Latitude, longitude<small>e.g. 40.65, -73.95 (west is minus)</small></span><input type="text" data-k="custom" inputmode="decimal" style="width:150px"></label>
   </div>
@@ -159,7 +163,7 @@ h2{font-size:15px;margin:18px 4px 8px}
     <button id="importBtn">Restore a backup</button>
     <input type="file" id="importFile" accept=".txt,.json,text/plain,application/json" hidden>
   </div>
-  <div class="foot">OB = Onah Beinonit (days 30 &amp; 31, full 24 hours) · YH = Yom HaChodesh · HF = Haflaga.<br>
+  <div class="foot">OB = Onah Beinonit (days 30 &amp; 31, full 24 hours) · YH = Yom HaChodesh · HF = Haflaga · OZ = Ohr Zarua (onah before).<br>
   Everything is stored only on this phone. Save a backup now and then.<br>
   Calculations follow the custom set in this app; ask your rav about any doubt.</div>
 </div>
@@ -219,10 +223,11 @@ function buildMap(){
     });
     if (info.mikvah){ at(info.mikvah.d, 0).cls.mikvah = 1; at(info.mikvah.d, 0).tags.push(['m','Mikvah']); }
   });
-  O.allVesetos(state.periods).forEach(function(v){
+  O.allVesetos(state.periods, {ohrZarua: rem.oz === 'on'}).forEach(function(v){
     if (v.d === null) return;
-    var c = at(v.d, v.o); c.cls.veset = 1;
-    if (!c.tags.some(function(t){ return t[0]==='v' && t[1]===v.type; })) c.tags.push(['v', v.type]);
+    var c = at(v.d, v.o); if (v.type !== 'OZ'){ c.cls.veset = 1; delete c.cls.ozOnly; }
+    if (!c.tags.some(function(t){ return t[1]===v.type; })) c.tags.push([v.type === 'OZ' ? 'oz' : 'v', v.type]);
+    if (v.type === 'OZ' && !c.cls.veset) c.cls.ozOnly = 1;
   });
   return map;
 }
@@ -289,7 +294,7 @@ function renderStatus(){
 }
 function upcomingVesetos(){
   var by = {};
-  O.allVesetos(state.periods).forEach(function(v){
+  O.allVesetos(state.periods, {ohrZarua: rem.oz === 'on'}).forEach(function(v){
     if (v.d === null || v.d < todayRd) return;
     var k = v.d*2+v.o; (by[k] = by[k] || {d:v.d, o:v.o, types:[], labels:[]});
     if (by[k].types.indexOf(v.type) < 0){ by[k].types.push(v.type); by[k].labels.push(v.label + (v.prior ? ' – from earlier period' : '')); }
@@ -310,7 +315,7 @@ function renderUpcoming(){
     items.push({k: v.d*2+v.o, h:'<span class="pill">' + v.types.join(' · ') + '</span>', t: v.labels.join(', '), s: onahText(v.d, v.o) + (v.o===1 ? ' (full day)' : ' (full night)')});
   });
   // veset notes (e.g. missing 30th)
-  O.allVesetos(state.periods).forEach(function(v){ if (v.d === null && v.note && O.sorted(state.periods).slice(-1)[0].id === v.from) items.push({k: 1e12, h:'<span class="pill">YH</span>', t:'Yom HaChodesh', s: v.note}); });
+  O.allVesetos(state.periods, {ohrZarua: rem.oz === 'on'}).forEach(function(v){ if (v.d === null && v.note && O.sorted(state.periods).slice(-1)[0].id === v.from) items.push({k: 1e12, h:'<span class="pill">YH</span>', t:'Yom HaChodesh', s: v.note}); });
   items.sort(function(a,b){ return a.k-b.k; });
   el.innerHTML = items.length ? items.slice(0,12).map(function(i){
     return '<div class="it"><div class="when">' + i.t + '<small>' + i.s + '</small></div>' + i.h + '</div>';
@@ -344,7 +349,7 @@ function tap(d, o){
   var chips = [], note = '', acts = '';
   function chip(cls, t){ chips.push('<span class="chip ' + cls + '">' + t + '</span>'); }
 
-  O.allVesetos(state.periods).filter(function(v){ return v.d === d && v.o === o; }).forEach(function(v){
+  O.allVesetos(state.periods, {ohrZarua: rem.oz === 'on'}).filter(function(v){ return v.d === d && v.o === o; }).forEach(function(v){
     chip('v', v.label.replace(/ \(.*\)/, '') + (v.prior ? ' (earlier)' : ''));
   });
   if (startHere) chip('p', 'Period began');
@@ -480,7 +485,7 @@ var PLACES = [['ny','New York (Brooklyn)',40.65,-73.95],['lakewood','Lakewood, N
   ['chicago','Chicago',42.00,-87.70],['miami','Miami',25.87,-80.12],['la','Los Angeles',34.07,-118.38],['montreal','Montreal',45.50,-73.57],
   ['toronto','Toronto',43.72,-79.43],['london','London',51.57,-0.07],['manchester','Manchester',53.51,-2.25],['antwerp','Antwerp',51.21,4.42],
   ['jerusalem','Jerusalem',31.79,35.21],['bneibrak','Bnei Brak',32.08,34.83],['custom','Other (enter coordinates)',0,0]];
-var RKEY = 'onot.rem.v2', RDEF = {plan:'full', am:'08:00', bed:'22:30', place:'ny', custom:''};
+var RKEY = 'onot.rem.v2', RDEF = {plan:'full', am:'08:00', bed:'22:30', place:'ny', custom:'', oz:'on'};
 var rem = (function(){ try { return Object.assign({}, RDEF, JSON.parse(localStorage.getItem(RKEY))||{}); } catch(e){ return Object.assign({}, RDEF); } })();
 function coords(){
   if (rem.place === 'custom'){ var c = (rem.custom||'').split(/[ ,]+/).map(Number); if (c.length >= 2 && !isNaN(c[0]) && !isNaN(c[1])) return c; }
@@ -513,14 +518,14 @@ function reminders(all){
   }
   var vs = upcomingVesetos().filter(function(v){ return v.d <= horizon; });
   if (plan === 'full') vs.forEach(function(v){
-    var t = v.types.join(', ');
+    var t = v.types.join(', '), ozOnly = v.types.length === 1 && v.types[0] === 'OZ';
     if (v.o === 1){
       add(at(v.d, rem.am), 'Onah today (daytime, until shkia ' + hm(shkia(v.d)) + '): ' + t, 'Onah today (' + t + ')');
-      var s1 = shkia(v.d); add(s1 - 30*MIN, 'Optional bedika for today\'s onah, if not hard (' + t + '), before shkia ' + hm(s1), 'Onah bedika (optional)');
+      var s1 = shkia(v.d); if (!ozOnly) add(s1 - 30*MIN, 'Optional bedika for today\'s onah, if not hard (' + t + '), before shkia ' + hm(s1), 'Onah bedika (optional)');
     } else {
       var s = shkia(v.d - 1);
       add(s - 30*MIN, 'Onah tonight from shkia (' + hm(s) + '): ' + t, 'Onah tonight (' + t + ')');
-      add(at(v.d - 1, rem.bed || '22:30'), 'Optional bedika for tonight\'s onah, if not hard (' + t + '), before sleeping', 'Onah bedika before bed (optional)');
+      if (!ozOnly) add(at(v.d - 1, rem.bed || '22:30'), 'Optional bedika for tonight\'s onah, if not hard (' + t + '), before sleeping', 'Onah bedika before bed (optional)');
     }
   });
   {
@@ -552,7 +557,7 @@ var PLAN_INFO = {
   }
   document.querySelectorAll('#rem [data-k]').forEach(function(inp){
     var k = inp.dataset.k; inp.value = rem[k];
-    inp.onchange = function(){ rem[k] = inp.value || rem[k]; localStorage.setItem(RKEY, JSON.stringify(rem)); refresh(); syncReminders(); };
+    inp.onchange = function(){ rem[k] = inp.value || rem[k]; localStorage.setItem(RKEY, JSON.stringify(rem)); refresh(); render(); syncReminders(); };
   });
   refresh();
 })();
