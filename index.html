@@ -387,6 +387,7 @@ document.getElementById('exportBtn').onclick = function(){
   var data = JSON.stringify({app:'onot', version:1, saved:new Date().toISOString(), periods: state.periods}, null, 1);
   // Android only shares plain-text files, so the backup is a .txt file
   var name = 'onot-backup-' + new Date().toISOString().slice(0,10) + '.txt';
+  if (window.AndroidApp){ window.AndroidApp.saveBackup(name, data); return; }
   var file;
   try { file = new File([data], name, {type:'text/plain'}); } catch(e){}
   function download(){
@@ -399,18 +400,22 @@ document.getElementById('exportBtn').onclick = function(){
     navigator.share({files:[file], title:'Onot backup'}).catch(function(err){ if (!err || err.name !== 'AbortError') download(); });
   } else download();
 };
-document.getElementById('importBtn').onclick = function(){ document.getElementById('importFile').click(); };
+document.getElementById('importBtn').onclick = function(){
+  if (window.AndroidApp){ window.AndroidApp.openBackup(); return; }
+  document.getElementById('importFile').click();
+};
+window.onotRestore = function(text){
+  try {
+    var s = JSON.parse(text);
+    if (!Array.isArray(s.periods)) throw 0;
+    if (!confirm('Replace what is on this phone with the backup (' + s.periods.length + ' periods)?')) return;
+    state = {periods: s.periods}; save();
+  } catch(err){ alert('That file is not an Onot backup.'); }
+};
 document.getElementById('importFile').onchange = function(e){
   var f = e.target.files[0]; if (!f) return;
   var r = new FileReader();
-  r.onload = function(){
-    try {
-      var s = JSON.parse(r.result);
-      if (!Array.isArray(s.periods)) throw 0;
-      if (!confirm('Replace what is on this phone with the backup (' + s.periods.length + ' periods)?')) return;
-      state = {periods: s.periods}; save();
-    } catch(err){ alert('That file is not an Onot backup.'); }
-  };
+  r.onload = function(){ window.onotRestore(r.result); };
   r.readAsText(f); e.target.value = '';
 };
 
