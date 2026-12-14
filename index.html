@@ -98,6 +98,8 @@ h2{font-size:15px;margin:18px 4px 8px}
 .rr{display:flex;gap:12px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .rr:last-child{border-bottom:0}
 .rr b{min-width:68px;color:var(--accent)}
+.status .btn.small{padding:6px 12px;margin:4px 0 0;border-radius:10px;font-weight:600}
+.status .btn.green{background:var(--clean);color:#fff}
 .btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:13px;font-weight:500;margin:4px 0}
 .btn.danger{color:var(--period)}
 .sheet h3{margin:0 0 2px;font-size:18px}
@@ -274,9 +276,15 @@ function renderStatus(){
     else rows.push('Today is <b>clean day ' + k + ' of 7</b>.');
     if (info.mikvah) rows.push('Mikvah night: <b>' + civil(info.mikvah.d-1, {weekday:'long', month:'short', day:'numeric'}) + '</b>, tzeis ' + hm(shkia(info.mikvah.d-1) + 72*60000) + '.');
   }
+  var obEnd = p.d + 30, shE = shkia(obEnd);
+  if (!p.obBedika && (todayRd > obEnd || (todayRd === obEnd && shE && Date.now() > shE)))
+    rows.push('<span style="color:var(--period)">Onah beinonit is over: <b style="color:inherit">a bedika is needed</b> before relations.</span> <button class="btn small green" id="obDone">Bedika done ✓</button>');
+  else if (p.obBedika && todayRd <= obEnd + 3) rows.push('Bedika after onah beinonit done ✓');
   var up = upcomingVesetos().slice(0,1);
   if (up.length) rows.push('Next onah to keep: <b>' + shortOnah(up[0].d, up[0].o) + '</b> (' + up[0].types.join(', ') + ').');
   el.innerHTML = rows.map(function(r){ return '<div class="row">'+r+'</div>'; }).join('');
+  var ob = document.getElementById('obDone');
+  if (ob) ob.onclick = function(){ p.obBedika = true; save(); };
 }
 function upcomingVesetos(){
   var by = {};
@@ -514,11 +522,11 @@ function reminders(all){
       add(at(v.d, rem.am), 'Bedika for last night\'s onah (' + t + ')', 'Bedika for last night\'s onah');
     }
   });
-  if (plan === 'basic'){
-    // only after onah beinonit is over (end of day 31 = shkia): reminder to do a bedika
+  {
+    // after onah beinonit is over (end of day 31 = shkia): bedika needed before relations (both plans)
     var obEnd = {};
     vs.forEach(function(v){ if (v.types.indexOf('OB') >= 0) obEnd.d = Math.max(obEnd.d || 0, v.d); });
-    if (obEnd.d){ var e = shkia(obEnd.d); add(e + 5*MIN, 'Onah beinonit is over: time for a bedika', 'Bedika after onah beinonit'); }
+    if (obEnd.d){ var e = shkia(obEnd.d); add(e + 5*MIN, 'Onah beinonit is over: a bedika is needed before relations', 'Bedika after onah beinonit'); }
   }
   return Object.keys(out).map(Number).sort(function(a,b){return a-b;}).map(function(ms){ return {at: ms, text: out[ms].map(function(x){ return x[0]; }).join(' · '), short: out[ms].map(function(x){ return x[1]; }).join(' · ')}; });
 }
@@ -527,7 +535,7 @@ function syncReminders(){
   try { window.AndroidApp.setReminders(JSON.stringify(reminders())); } catch(e){}
 }
 var PLAN_INFO = {
-  full: 'Clean days: morning + 30 & 15 min before shkia. Onot: reminder + bedika. Hefsek: 30 & 15 min before shkia. Mikvah: that morning.',
+  full: 'Clean days: morning + 30 & 15 min before shkia. Onot: reminder + bedika, and after onah beinonit. Hefsek: 30 & 15 min before shkia. Mikvah: that morning.',
   basic: 'Hefsek: 30 & 15 min before shkia. Mikvah: that morning. Bedika reminder after onah beinonit.',
   off: 'No reminders.'
 };
