@@ -88,6 +88,8 @@ h2{font-size:15px;margin:18px 4px 8px}
 .onahpick{display:flex;gap:8px;margin:6px 0}
 .onahpick button{flex:1;padding:10px;background:var(--bg);font-weight:600}
 .onahpick button.on{background:var(--accent);color:#fff}
+.list input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+.list input[type=time]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .foot{font-size:11px;color:var(--muted);text-align:center;margin:18px 10px 4px}
 </style>
 </head>
@@ -113,6 +115,17 @@ h2{font-size:15px;margin:18px 4px 8px}
   <div class="list" id="upcoming"></div>
   <h2>Period history</h2>
   <div class="list" id="history"></div>
+  <div id="remWrap" hidden>
+  <h2>Reminders</h2>
+  <div class="list" id="rem">
+    <label class="it"><span class="when">Onot to keep<small>Morning of a day onah, afternoon before a night onah</small></span><input type="checkbox" data-k="onot"></label>
+    <label class="it"><span class="when">Hefsek tahara<small>Morning of the first day it can be done</small></span><input type="checkbox" data-k="hefsek"></label>
+    <label class="it"><span class="when">7 clean days<small>Every morning of the 7 days</small></span><input type="checkbox" data-k="clean"></label>
+    <label class="it"><span class="when">Mikvah night<small>Afternoon of the day</small></span><input type="checkbox" data-k="mikvah"></label>
+    <label class="it"><span class="when">Morning reminder time</span><input type="time" data-k="am"></label>
+    <label class="it"><span class="when">Afternoon reminder time<small>For night onot and mikvah</small></span><input type="time" data-k="pm"></label>
+  </div>
+  </div>
   <h2>Backup</h2>
   <div class="tools">
     <button id="exportBtn">Save a backup</button>
@@ -139,7 +152,7 @@ function load(){
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.periods)) return s; } catch(e){}
   return {periods:[]};
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); render(); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); render(); if (typeof syncReminders === 'function') syncReminders(); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 
 /* ---- date text ---- */
@@ -419,12 +432,46 @@ document.getElementById('importFile').onchange = function(e){
   r.readAsText(f); e.target.value = '';
 };
 
+/* ---- reminders (Android app only) ---- */
+var RKEY = 'onot.rem.v1';
+var rem = (function(){ try { return Object.assign({onot:true, hefsek:true, clean:false, mikvah:true, am:'08:00', pm:'15:30'}, JSON.parse(localStorage.getItem(RKEY))||{}); } catch(e){ return {onot:true, hefsek:true, clean:false, mikvah:true, am:'08:00', pm:'15:30'}; } })();
+function at(rd, hhmm){ var u = O.dateFromRd(rd), t = hhmm.split(':'); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), +t[0], +t[1]).getTime(); }
+function reminders(){
+  var out = {}, now = Date.now(), horizon = todayRd + 75;
+  function add(ms, text){ if (ms <= now) return; (out[ms] = out[ms] || []).push(text); }
+  if (rem.onot) upcomingVesetos().forEach(function(v){
+    if (v.d > horizon) return;
+    if (v.o === 1) add(at(v.d, rem.am), 'Today (daytime) is an onah to keep: ' + v.types.join(', '));
+    else add(at(v.d - 1, rem.pm), 'Tonight is an onah to keep: ' + v.types.join(', '));
+  });
+  var p = current();
+  if (p){
+    var info = O.cycleInfo(p, null);
+    if (rem.hefsek && info.hefsek === undefined) add(at(info.earliestHefsek, rem.am), 'Hefsek tahara can be done today, before sunset (day 5)');
+    if (rem.clean) (info.clean||[]).forEach(function(d, k){ add(at(d, rem.am), 'Clean day ' + (k+1) + ' of 7'); });
+    if (rem.mikvah && info.mikvah) add(at(info.mikvah.d - 1, rem.pm), 'Tonight is mikvah night');
+  }
+  return Object.keys(out).map(Number).sort().map(function(ms){ return {at: ms, text: out[ms].join(' · ')}; });
+}
+function syncReminders(){
+  if (!window.AndroidApp || !window.AndroidApp.setReminders) return;
+  try { window.AndroidApp.setReminders(JSON.stringify(reminders())); } catch(e){}
+}
+if (window.AndroidApp && window.AndroidApp.setReminders){
+  document.getElementById('remWrap').hidden = false;
+  document.querySelectorAll('#rem input').forEach(function(inp){
+    var k = inp.dataset.k;
+    if (inp.type === 'checkbox') inp.checked = !!rem[k]; else inp.value = rem[k];
+    inp.onchange = function(){ rem[k] = inp.type === 'checkbox' ? inp.checked : (inp.value || rem[k]); localStorage.setItem(RKEY, JSON.stringify(rem)); syncReminders(); };
+  });
+}
 // refresh "today" when the app comes back to the foreground
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) render(); });
 // ask Chrome to keep this app's data even when the phone is low on space
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
 render();
+syncReminders();
 })();
 </script>
 </body>
