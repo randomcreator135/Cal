@@ -45,6 +45,8 @@ button{font:inherit;border:0;border-radius:12px;background:var(--card);color:var
 .half{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:9.5px;line-height:1.1;padding:1px;position:relative;min-height:30px;text-align:center}
 .half.n{border-bottom:1px dashed var(--line)}
 .half .ic{position:absolute;left:3px;top:2px;font-size:9px;opacity:.45}
+.half .nx{position:absolute;right:3px;top:1px;font-size:9.5px;font-weight:600;color:var(--accent);opacity:.8}
+.half.periodStart .nx,.half.mikvah .nx{color:#fff}
 .half.period{background:var(--periodSoft)}
 .half.periodStart{background:var(--period);color:#fff}
 .half.clean{background:var(--cleanSoft)}
@@ -104,7 +106,7 @@ h2{font-size:15px;margin:18px 4px 8px}
     <span><i style="background:var(--cleanSoft)"></i>7 clean days</span>
     <span><i style="background:var(--mikvah)"></i>Mikvah night</span>
     <span><i style="box-shadow:inset 0 0 0 2px var(--veset)"></i>Onah to keep</span>
-    <span>🌙 top = night (evening before) · ☀ bottom = day</span>
+    <span>☀ top = daytime · 🌙 bottom = that evening, which is already the next Hebrew date (shown in the corner, e.g. <b style="color:var(--accent)">ה</b>)</span>
   </div>
   <div class="tools"><button id="todayBtn">Go to today</button></div>
   <h2>Coming up</h2>
@@ -200,7 +202,7 @@ function render(){
     var d = start + i;
     html += '<div class="cell' + (d === todayRd ? ' today' : '') + '">' +
       '<div class="hd"><span class="he" dir="rtl">' + O.hebNum(i+1).replace(/[׳״]/g,'') + '</span><span class="ci">' +
-      civil(d, {month:'numeric', day:'numeric'}) + '</span></div>' + half(map, d, 0) + half(map, d, 1) + '</div>';
+      civil(d, {month:'numeric', day:'numeric'}) + '</span></div>' + half(map, d, 1) + half(map, d+1, 0) + '</div>';
   }
   g.innerHTML = html;
   renderStatus(); renderUpcoming(); renderHistory();
@@ -209,7 +211,9 @@ function half(map, d, o){
   var c = map[d*2+o] || {cls:{}, tags:[]};
   var cls = Object.keys(c.cls).join(' ');
   var tags = c.tags.slice(0,3).map(function(t){ return '<span class="tag ' + t[0] + '">' + t[1] + '</span>'; }).join('');
-  return '<div class="half ' + (o===0?'n ':'') + cls + '" data-d="' + d + '" data-o="' + o + '"><span class="ic">' + (o===0?'🌙':'☀') + '</span>' + tags + '</div>';
+  var nx = '';
+  if (o === 0){ var h = O.toHebrew(d); nx = '<span class="nx" dir="rtl">' + O.hebNum(h.d).replace(/[׳״]/g,'') + '</span>'; }
+  return '<div class="half ' + (o===1?'n ':'') + cls + '" data-d="' + d + '" data-o="' + o + '"><span class="ic">' + (o===0?'🌙':'☀') + '</span>' + nx + tags + '</div>';
 }
 
 function current(){
@@ -219,7 +223,7 @@ function current(){
 }
 function renderStatus(){
   var el = document.getElementById('status'), p = current(), rows = [];
-  if (!p){ el.innerHTML = '<div class="row">Tap the <b>🌙 night</b> or <b>☀ day</b> half of a date to enter when a period began. The onot will fill in by themselves.</div>'; return; }
+  if (!p){ el.innerHTML = '<div class="row">Tap the <b>☀ day</b> (top) or <b>🌙 night</b> (bottom) half of a date to enter when a period began. The onot will fill in by themselves.</div>'; return; }
   var info = O.cycleInfo(p, null), dayN = todayRd - p.d + 1;
   if (info.hefsek === undefined){
     rows.push('Period began ' + shortOnah(p.d, p.o) + ' · today is <b>day ' + dayN + '</b>.');
