@@ -412,6 +412,8 @@ document.getElementById('importFile').onchange = function(e){
 
 // refresh "today" when the app comes back to the foreground
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) render(); });
+// ask Chrome to keep this app's data even when the phone is low on space
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
 render();
 })();

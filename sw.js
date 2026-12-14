@@ -1,4 +1,4 @@
-var CACHE = 'onot-v4';
+var CACHE = 'onot-v5';
 var FILES = ['./', 'index.html', 'logic.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
