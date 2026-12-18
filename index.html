@@ -207,7 +207,7 @@ function buildMap(){
     var next = ps[i+1] || null, info = O.cycleInfo(p, next);
     var endD;
     if (info.hefsek !== undefined) endD = info.hefsek;
-    else endD = next ? next.d - 1 : Math.max(todayRd, p.d);
+    else endD = next ? next.d - 1 : Math.max(todayRd, info.earliestHefsek); // always show the first 5 days
     if (next && endD >= next.d) endD = next.d - 1;
     for (var d = p.d, n = 1; d <= endD; d++, n++){
       [0,1].forEach(function(o){ if (d*2+o >= p.d*2+p.o) at(d,o).cls.period = 1; });
