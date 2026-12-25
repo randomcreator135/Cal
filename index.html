@@ -12,16 +12,20 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Onot</title>
+<script>(function(){ var t = localStorage.getItem('onot.theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); })();</script>
 <style>
 :root{
   --bg:#f6f4fa; --card:#fff; --ink:#24212e; --muted:#7a7488; --line:#e4e0ec;
   --accent:#5b4b8a; --period:#e0566b; --periodSoft:#fbdfe4; --clean:#2f9e6e; --cleanSoft:#d9f2e6;
   --mikvah:#2f6fd0; --mikvahSoft:#dbe7fb; --veset:#d98a00; --vesetSoft:#fff0cc; --today:#5b4b8a;
 }
+/* dark colors: follow the phone, unless the user picked Light or Dark in the app */
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#16141c; --card:#211e2a; --ink:#ece9f3; --muted:#9a93a8; --line:#332f3e;
+  :root:not([data-theme=light]){ --bg:#16141c; --card:#211e2a; --ink:#ece9f3; --muted:#9a93a8; --line:#332f3e;
     --accent:#a593e0; --periodSoft:#4a2028; --cleanSoft:#173a2b; --mikvahSoft:#1b2d4a; --vesetSoft:#43350f; --today:#a593e0; }
 }
+:root[data-theme=dark]{ --bg:#16141c; --card:#211e2a; --ink:#ece9f3; --muted:#9a93a8; --line:#332f3e;
+    --accent:#a593e0; --periodSoft:#4a2028; --cleanSoft:#173a2b; --mikvahSoft:#1b2d4a; --vesetSoft:#43350f; --today:#a593e0; }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 16px) env(safe-area-inset-left)}
@@ -142,7 +146,7 @@ h2{font-size:15px;margin:18px 4px 8px}
     <span><i style="background:var(--vesetSoft)"></i>OZ = Ohr Zarua</span>
     <span>☀ top = daytime · 🌙 bottom = that evening, which is already the next Hebrew date (shown in the corner, e.g. <b style="color:var(--accent)">ה</b>)</span>
   </div>
-  <div class="tools"><button id="todayBtn">Go to today</button></div>
+  <div class="tools"><button id="todayBtn">Go to today</button><button id="themeBtn"></button></div>
   <h2>Coming up</h2>
   <div class="list" id="upcoming"></div>
   <h2>Period history</h2>
@@ -560,6 +564,22 @@ var PLAN_INFO = {
     inp.onchange = function(){ rem[k] = inp.value || rem[k]; localStorage.setItem(RKEY, JSON.stringify(rem)); refresh(); render(); syncReminders(); };
   });
   refresh();
+})();
+/* ---- dark mode toggle ---- */
+(function(){
+  var btn = document.getElementById('themeBtn'), root = document.documentElement;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function isDark(){ var t = root.getAttribute('data-theme'); return t ? t === 'dark' : !!(mq && mq.matches); }
+  function paint(){
+    btn.textContent = isDark() ? '☀ Light mode' : '🌙 Dark mode';
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', isDark() ? '#16141c' : '#5b4b8a');
+  }
+  btn.onclick = function(){
+    var t = isDark() ? 'light' : 'dark';
+    root.setAttribute('data-theme', t); localStorage.setItem('onot.theme', t); paint();
+  };
+  if (mq && mq.addEventListener) mq.addEventListener('change', paint);
+  paint();
 })();
 // refresh "today" when the app comes back to the foreground
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) render(); });
